@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dither Phrase</title>
+<link rel="stylesheet" href="/src/app/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="eink"></canvas>
+<canvas id="dbg"></canvas>
+<div id="hint">click to listen · f fullscreen · e e-ink · ctrl+v settings</div>
+<div id="panel">
+  <div class="row hd"><span>DITHER / PHRASE</span><span class="dim">ctrl+v</span></div>
+  <div class="row"><span class="k">input</span><select id="dev"><option value="">default input</option></select></div>
+  <div class="row"><span class="k">listen</span><button id="bMic">mic</button><span class="dim" id="lvl"></span></div>
+  <div class="row"><span class="k">gain</span><input type="range" id="gain" min="0.25" max="4" step="0.05" value="1"><span id="gainv">1.0×</span></div>
+  <div class="row"><span class="k">test</span><button id="bUp">file</button><button id="bDemo">demo</button><input type="file" id="file" accept="audio/*" hidden></div>
+  <div class="row"><span class="k">bg</span><button class="sw" data-i="0" style="background:#FFFFFF"></button><button class="sw" data-i="1" style="background:#0A0A0A"></button><button class="sw" data-i="2" style="background:#1F3BFF"></button><span class="dim">&nbsp;1 2 3</span></div>
+  <div class="row"><span class="k">dither</span><button id="bBay">bayer</button><button id="bDif">diffusion</button></div>
+  <div class="row"><span class="k">cell</span><input type="range" id="cell" min="4" max="14" step="1"><span id="cellv"></span></div>
+  <div class="sep"></div>
+  <div class="row"><span class="k">output</span><button id="bScreen">screen</button><button id="bEink">e-ink</button></div>
+  <div class="row eink-only"><span class="k">panel</span><select id="einkPanel"></select></div>
+  <div class="row eink-only"><span class="k">refresh</span><button data-mode="phrase">phrase</button><button data-mode="bar">bar</button><button data-mode="beat">beat</button></div>
+  <div class="sep"></div>
+  <pre id="ro"></pre>
+  <div class="dim foot">f fullscreen · d debug · 1/2/3 bg · b dither · e e-ink</div>
+</div>
+<script type="module" src="/src/app/main.ts"></script>
+</body>
+</html>
