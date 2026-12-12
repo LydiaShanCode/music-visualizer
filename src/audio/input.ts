@@ -11,6 +11,8 @@ export type SourceKind = 'none' | 'mic' | 'file' | 'demo';
 export class AudioInput {
   kind: SourceKind = 'none';
   device = '';
+  /** the last mic request was refused (or mics are unavailable here) */
+  micBlocked = false;
   onChange: () => void = () => {};
   onHint: (text: string | null) => void = () => {};
 
@@ -72,13 +74,14 @@ export class AudioInput {
         audio: { deviceId: this.device ? { exact: this.device } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
       this.src = ac.createMediaStreamSource(this.mic); this.src.connect(this.inGain); // analysed only, never monitored (no feedback)
-      this.kind = 'mic'; this.onHint(null);
+      this.kind = 'mic'; this.micBlocked = false; this.onHint(null);
       this.mic.getAudioTracks()[0].onended = () => {
         this.onHint('input lost — reconnecting');
         setTimeout(() => { if (this.kind === 'mic') void this.startMic(); }, 1000);
       };
     } catch {
-      this.onHint('mic blocked — allow audio input, then click');
+      this.micBlocked = true;
+      this.onHint('mic blocked — click again for the demo, or drop an audio file');
     }
     this.onChange();
   }

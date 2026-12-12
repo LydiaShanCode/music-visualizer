@@ -129,7 +129,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 let mouseT = 0;
 addEventListener('mousemove', () => { mouseT = performance.now(); document.body.style.cursor = ''; });
 panel.addEventListener('click', stop);
-addEventListener('click', () => { if (audio.kind === 'none') void audio.startMic(); });
+addEventListener('click', () => {
+  if (audio.kind !== 'none') return;
+  if (audio.micBlocked) audio.startDemo(); else void audio.startMic();
+});
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'v') { e.preventDefault(); ui.panel = !ui.panel; panel.classList.toggle('on', ui.panel); syncPanel(); readout(); return; }
