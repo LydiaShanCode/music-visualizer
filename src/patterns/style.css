@@ -1,0 +1,35 @@
+:root{--bg:#FFFFFF;--fg:#111111;--dim:rgba(17,17,17,.55);--line:rgba(17,17,17,.2)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+a{color:inherit}
+header{padding:28px 24px 8px;max-width:1500px;margin:0 auto}
+h1{font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;margin:0 0 6px}
+header p{margin:0;color:var(--dim);max-width:780px}
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);border-top:1px solid var(--line);margin-top:16px}
+#bar .in{max-width:1500px;margin:0 auto;padding:10px 24px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.grp{display:flex;gap:6px;align-items:center}
+.grp .k{color:var(--dim);margin-right:2px}
+button{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;padding:3px 8px;cursor:pointer;border-radius:0}
+button.on{background:var(--fg);color:var(--bg)}
+button.sw{width:22px;height:18px;padding:0}
+button.sw.on{outline:2px solid var(--fg);outline-offset:2px}
+button:active{transform:translateY(1px)}
+input[type=range]{width:90px;accent-color:var(--fg)}
+#sec{min-width:150px}
+.meter{display:inline-block;width:46px;height:8px;border:1px solid var(--line);position:relative;vertical-align:middle}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--fg)}
+main{max-width:1500px;margin:0 auto;padding:8px 24px 60px}
+h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;margin:28px 0 4px}
+h2+p{margin:0 0 14px;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px}
+.card{border:1px solid var(--line);padding:10px}
+.card canvas{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated}
+.card .hd{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 4px;gap:8px}
+.card b{font-weight:600}
+.chip{font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid currentColor;padding:0 5px;white-space:nowrap}
+.chip.idea{border-style:dashed;color:var(--dim)}
+.card dl{margin:0;display:grid;grid-template-columns:70px 1fr;gap:2px 8px}
+.card dt{color:var(--dim)}
+.card dd{margin:0}
+.card .live{color:var(--dim);margin-top:6px;min-height:1.5em}
+footer{max-width:1500px;margin:0 auto;padding:0 24px 40px;color:var(--dim)}
