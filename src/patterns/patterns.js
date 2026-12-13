@@ -1,4 +1,5 @@
 'use strict';
+import { SAMPLES, makeKit } from './samples.js';
 /* Interaction-pattern playground: every audio → visual mapping on its own small dot grid. */
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -72,17 +73,52 @@ function simulateAmbient(dt) {
 const MEL = { cur: -1, cand: -1, candT: 0, pitch: .5 };
 let ac, an, anF, fdb, fdbF, pF, tdom, micStream;
 const M = { floor: .001, active: false, quietT: 0, peak: .02, avg: .02, fPk: 1, fMean: 0, pf: 0, lPk: .3, lMean: 0, pl: 0, hPk: .3, hMean: 0, ph: 0, lastOn: -9, lastK: -9, lastH: -9, gapT: 0, sec: 'silence', secT: 0, beatPh: 0 };
-async function startMic() {
-  try {
-    ac = ac || new AudioContext(); await ac.resume();
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    const s = ac.createMediaStreamSource(micStream);
+let inBus;
+/** one analysis chain shared by the mic and the sample tracks */
+async function ensureAudio() {
+  if (!ac) {
+    ac = new AudioContext();
     an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = .8; anF = ac.createAnalyser(); anF.fftSize = 1024; anF.smoothingTimeConstant = 0;
-    s.connect(an); s.connect(anF); fdb = new Float32Array(1024); fdbF = new Float32Array(512); pF = new Float32Array(512); tdom = new Float32Array(2048);
-    ST.src = 'mic'; syncBar();
+    inBus = ac.createGain(); inBus.connect(an); inBus.connect(anF);
+    fdb = new Float32Array(1024); fdbF = new Float32Array(512); pF = new Float32Array(512); tdom = new Float32Array(2048);
+  }
+  await ac.resume();
+}
+/** forget what the live analysis learned, so a new source starts clean */
+function resetLive() { Object.assign(M, { active: false, quietT: 0, peak: .02, avg: .02, gapT: 0, sec: 'silence', secT: 0, beatPh: 0, lastOn: -9, lastK: -9, lastH: -9 }); Object.assign(MEL, { cur: -1, cand: -1, candT: 0 }); }
+async function startMic() {
+  stopSample(false);
+  try {
+    await ensureAudio();
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    ac.createMediaStreamSource(micStream).connect(inBus);
+    resetLive(); ST.src = 'mic'; syncBar();
   } catch (e) { alert('Microphone not available: ' + e.message); }
 }
 function stopMic() { if (micStream) micStream.getTracks().forEach(t => t.stop()); micStream = null; ST.src = 'sim'; syncBar(); }
+
+/* ---- sample tracks: a short clip per pattern, heard and analysed like the mic ---- */
+const SMP = { cur: null };
+async function playSample(tile) {
+  const rec = SAMPLES[tile.p.name]; if (!rec) return;
+  const again = SMP.cur && SMP.cur.tile === tile;
+  const prev = SMP.cur ? SMP.cur.prev : ST.src === 'mic' ? 'sim' : ST.src;
+  stopSample(false); if (ST.src === 'mic') stopMic();
+  if (again) { ST.src = prev; syncBar(); return; }          // second click stops it
+  await ensureAudio();
+  const master = ac.createGain(); master.gain.value = .8; master.connect(inBus); master.connect(ac.destination);
+  ST.bpm = rec.bpm; document.getElementById('bpm').value = rec.bpm; document.getElementById('bpmv').textContent = rec.bpm;
+  const dur = rec.play(makeKit(ac, master), ac.currentTime + .1, 60 / rec.bpm);
+  resetLive(); ST.src = 'sample'; ST.play = true;
+  // keep listening a moment after the clip, so releases and fades finish on screen
+  SMP.cur = { tile, master, prev, timer: setTimeout(() => stopSample(true), (dur + 1.6) * 1000) };
+  syncBar();
+}
+function stopSample(restore) {
+  const c = SMP.cur; if (!c) return; SMP.cur = null;
+  clearTimeout(c.timer); try { c.master.disconnect(); } catch (e) { /* already gone */ }
+  if (restore) { ST.src = c.prev; syncBar(); }
+}
 function analyseMic(dt, now) {
   an.getFloatTimeDomainData(tdom); let ss = 0; for (const v of tdom) ss += v * v; const rms = Math.sqrt(ss / 2048);
   an.getFloatFrequencyData(fdb); anF.getFloatFrequencyData(fdbF);
@@ -124,7 +160,8 @@ function analyseMic(dt, now) {
   return { env, cen, kick, hat: hat || (onset && !kick && !accent), accent, sec, prog: clamp(M.secT / (8 * spb), 0, 1), step, stepNew, beat: M.beatPh, note, pitch: MEL.pitch };
 }
 function updateSignal(dt, now) {
-  const r = ST.src === 'mic' && an ? analyseMic(dt, now) : ST.src === 'ambient' ? simulateAmbient(dt) : simulate(dt);
+  const live = (ST.src === 'mic' || ST.src === 'sample') && an;
+  const r = live ? analyseMic(dt, now) : ST.src === 'ambient' ? simulateAmbient(dt) : simulate(dt);
   A.t = now; A.dt = dt;
   A.kick = r.kick || manual.kick; A.hat = r.hat || manual.hat; A.accent = r.accent || manual.accent;
   manual.kick = manual.hat = manual.accent = false;
@@ -133,7 +170,7 @@ function updateSignal(dt, now) {
   if (A.hat) A.hatP = 1; else A.hatP *= Math.exp(-dt / .08);
   if (A.accent) A.accP = 1; else A.accP *= Math.exp(-dt / .4);
   A.cen = ema(A.cen, r.cen, .6, dt);
-  if (ST.src !== 'mic') { A.low = clamp(A.env * .45 + A.pulse * .6, 0, 1); A.high = clamp(A.hatP * .8 + (r.sec === 'gap' ? .3 : 0) + (r.sec === 'build' ? .4 * r.prog : 0), 0, 1); }
+  if (!live) { A.low = clamp(A.env * .45 + A.pulse * .6, 0, 1); A.high = clamp(A.hatP * .8 + (r.sec === 'gap' ? .3 : 0) + (r.sec === 'build' ? .4 * r.prog : 0), 0, 1); }
   A.mid = A.env;
   A.changed = r.sec !== A.section; if (A.changed) A.sectionT = 0; else A.sectionT += dt;
   A.section = r.sec; A.rise = r.prog; A.silent = r.sec === 'silence';
@@ -144,9 +181,9 @@ function updateSignal(dt, now) {
   A.rate = A.rate * Math.exp(-dt / 1) + hits;                       // ≈ hits per second
   A.calm = ema(A.calm, 1 - clamp(A.rate / 5, 0, 1), .8, dt);       // sustained, un-percussive sound
   const prevC = A.charge; A.charge = ema(A.charge, clamp(.45 * clamp(A.rate / 9, 0, 1) + .3 * A.cen + .25 * A.env, 0, 1), 1, dt);
-  const climbing = ST.src === 'mic' ? (A.charge - prevC) / dt > .02 : (A.section === 'build' || A.section === 'gap');
+  const climbing = live ? (A.charge - prevC) / dt > .02 : (A.section === 'build' || A.section === 'gap');
   A.release = A.changed && A.section === 'drop';
-  A.tension = A.release ? 0 : ar(A.tension, climbing ? Math.max(A.charge, ST.src === 'mic' ? 0 : A.rise) : 0, dt, .25, ST.src === 'mic' ? 1.5 : .5);
+  A.tension = A.release ? 0 : ar(A.tension, climbing ? Math.max(A.charge, live ? 0 : A.rise) : 0, dt, .25, live ? 1.5 : .5);
 }
 
 /* ---------------- drawing helpers (white tone on black, at 1 px per dot cell) ---------------- */
@@ -348,8 +385,10 @@ class Tile {
   constructor(p, host) {
     this.p = p; this.s = {}; p.init(this.s, this); this.visible = false; this.bay = BAY;
     const el = document.createElement('div'); el.className = 'card';
-    el.innerHTML = `<canvas></canvas><div class="hd"><b></b><span class="chip ${p.use ? '' : 'idea'}">${p.use ? 'in the tool' : 'idea'}</span></div><dl><dt>trigger</dt><dd></dd><dt>response</dt><dd></dd>${p.fit ? '<dt>best for</dt><dd></dd>' : ''}</dl><div class="live"></div>`;
+    el.innerHTML = `<canvas></canvas><div class="hd"><b></b><span class="chip ${p.use ? '' : 'idea'}">${p.use ? 'in the tool' : 'idea'}</span></div><dl><dt>trigger</dt><dd></dd><dt>response</dt><dd></dd>${p.fit ? '<dt>best for</dt><dd></dd>' : ''}</dl><div class="smp"><button class="play">▶ sample</button><span></span></div><div class="live"></div>`;
     el.querySelector('b').textContent = p.name; const dd = el.querySelectorAll('dd'); dd[0].textContent = p.trig; dd[1].textContent = p.resp; if (p.fit) dd[2].textContent = p.fit;
+    const smp = SAMPLES[p.name]; this.playBtn = el.querySelector('.play');
+    if (smp) { el.querySelector('.smp span').textContent = smp.desc; this.playBtn.onclick = () => playSample(this); } else el.querySelector('.smp').remove();
     this.live = el.querySelector('.live'); this.cv = el.querySelector('canvas'); this.ctx = this.cv.getContext('2d');
     this.tone = document.createElement('canvas'); this.tone.width = GW; this.tone.height = GH; this.tc = this.tone.getContext('2d', { willReadFrequently: true });
     this.t = new Float32Array(GW * GH); this.lv = new Uint8Array(GW * GH); host.appendChild(el);
@@ -381,17 +420,18 @@ function syncBar() {
   document.getElementById('bSim').classList.toggle('on', ST.src === 'sim' && ST.play); document.getElementById('bSim').textContent = ST.play ? 'groove ▶' : 'groove ❚❚';
   document.getElementById('bMic').classList.toggle('on', ST.src === 'mic');
   document.getElementById('bAmb').classList.toggle('on', ST.src === 'ambient');
+  for (const t of tiles || []) if (t.playBtn) { const on = SMP.cur && SMP.cur.tile === t; t.playBtn.classList.toggle('on', !!on); t.playBtn.textContent = on ? '■ stop' : '▶ sample'; }
   document.querySelectorAll('[data-bg]').forEach(b => b.classList.toggle('on', +b.dataset.bg === ST.bg));
   document.getElementById('bBay').classList.toggle('on', ST.dither === 'bayer'); document.getElementById('bDif').classList.toggle('on', ST.dither === 'diffusion');
   const r = document.documentElement.style; r.setProperty('--bg', `rgb(${BGS[ST.bg]})`); r.setProperty('--fg', FG[ST.bg]);
   r.setProperty('--dim', ST.bg === 0 ? 'rgba(17,17,17,.55)' : ST.bg === 1 ? 'rgba(237,235,230,.55)' : 'rgba(244,235,208,.7)');
   r.setProperty('--line', ST.bg === 0 ? 'rgba(17,17,17,.2)' : ST.bg === 1 ? 'rgba(237,235,230,.22)' : 'rgba(244,235,208,.35)');
 }
-document.getElementById('bSim').onclick = () => { if (ST.src === 'mic') stopMic(); if (ST.src === 'ambient') { ST.src = 'sim'; ST.play = true; } else ST.play = !ST.play; syncBar(); };
-document.getElementById('bAmb').onclick = () => { if (ST.src === 'mic') stopMic(); ST.src = ST.src === 'ambient' ? 'sim' : 'ambient'; syncBar(); };
+document.getElementById('bSim').onclick = () => { if (SMP.cur) { stopSample(false); ST.src = 'sim'; ST.play = true; syncBar(); return; } if (ST.src === 'mic') stopMic(); if (ST.src === 'ambient') { ST.src = 'sim'; ST.play = true; } else ST.play = !ST.play; syncBar(); };
+document.getElementById('bAmb').onclick = () => { stopSample(false); if (ST.src === 'mic') stopMic(); ST.src = ST.src === 'ambient' ? 'sim' : 'ambient'; syncBar(); };
 document.getElementById('bMic').onclick = () => ST.src === 'mic' ? stopMic() : startMic();
 document.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { manual[b.dataset.ev] = true; });
-document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { if (ST.src === 'mic') stopMic(); ST.src = 'sim'; ST.play = true; simBeats = +b.dataset.jump * 4; syncBar(); });
+document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { stopSample(false); if (ST.src === 'mic') stopMic(); ST.src = 'sim'; ST.play = true; simBeats = +b.dataset.jump * 4; syncBar(); });
 document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { ST.bg = +b.dataset.bg; syncBar(); });
 document.getElementById('bBay').onclick = () => { ST.dither = 'bayer'; syncBar(); };
 document.getElementById('bDif').onclick = () => { ST.dither = 'diffusion'; syncBar(); };
@@ -410,7 +450,7 @@ function loop(now) {
   updateSignal(dt, now / 1000);
   const ink = inkOn(defaultInk, ST.bg);
   for (const t of tiles) t.frame(ink);
-  document.getElementById('sec').textContent = `${ST.src === 'sim' ? 'groove' : ST.src} · ${A.section}${A.section === 'build' || A.section === 'gap' ? ' ' + Math.round(A.rise * 100) + '%' : ''}`;
+  document.getElementById('sec').textContent = `${ST.src === 'sim' ? 'groove' : ST.src === 'sample' && SMP.cur ? SMP.cur.tile.p.name : ST.src} · ${A.section}${A.section === 'build' || A.section === 'gap' ? ' ' + Math.round(A.rise * 100) + '%' : ''}`;
   document.getElementById('mEnv').style.width = (A.env * 100) + '%'; document.getElementById('mLow').style.width = (A.low * 100) + '%'; document.getElementById('mHigh').style.width = (A.high * 100) + '%';
   requestAnimationFrame(loop);
 }

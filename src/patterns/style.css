@@ -33,3 +33,6 @@ h2+p{margin:0 0 14px;color:var(--dim)}
 .card dd{margin:0}
 .card .live{color:var(--dim);margin-top:6px;min-height:1.5em}
 footer{max-width:1500px;margin:0 auto;padding:0 24px 40px;color:var(--dim)}
+.card .smp{display:flex;gap:8px;align-items:baseline;margin-top:8px;color:var(--dim)}
+.card .smp button{flex:none}
+.card .smp button:not(.on){color:var(--fg)}
