@@ -129,6 +129,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 let mouseT = 0;
 addEventListener('mousemove', () => { mouseT = performance.now(); document.body.style.cursor = ''; });
 panel.addEventListener('click', stop);
+$('views').addEventListener('click', stop);
 addEventListener('click', () => {
   if (audio.kind !== 'none') return;
   if (audio.micBlocked) audio.startDemo(); else void audio.startMic();

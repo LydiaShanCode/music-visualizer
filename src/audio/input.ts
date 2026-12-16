@@ -86,6 +86,14 @@ export class AudioInput {
     this.onChange();
   }
 
+  /** listen to a stream the page already has (e.g. one request for camera + mic together) */
+  useStream(stream: MediaStream) {
+    const ac = this.ensure(); this.stop();
+    this.mic = stream;
+    this.src = ac.createMediaStreamSource(stream); this.src.connect(this.inGain); // analysed only, never played back
+    this.kind = 'mic'; this.micBlocked = false; this.onHint(null); this.onChange();
+  }
+
   playFile(file: File) {
     const ac = this.ensure(); this.stop();
     this.media = new Audio(URL.createObjectURL(file)); this.media.loop = true;

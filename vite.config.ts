@@ -5,7 +5,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     outDir: 'dist',
-    rollupOptions: { input: { main: 'index.html', patterns: 'patterns.html' } },
+    rollupOptions: { input: { main: 'index.html', patterns: 'patterns.html', water: 'water.html' } },
   },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

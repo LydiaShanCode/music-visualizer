@@ -23,3 +23,6 @@ body.eink #hint{color:#c9c7c0}
 body.eink #panel .eink-only{display:flex}
 #ro{white-space:pre;margin:0}
 #panel .foot{margin-top:8px}
+#views{position:fixed;left:16px;top:14px;display:flex;gap:12px;letter-spacing:.08em;opacity:.7}
+#views a{color:inherit}
+body.eink #views{color:#c9c7c0}
